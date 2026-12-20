@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Makes it open full-screen like an app after "Add to Home Screen" on iPhone -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Courses">
+<meta name="theme-color" content="#06222e">
+<title>Course tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ---------- Colours (light + dark) ---------- */
+:root{color-scheme:light dark;
+  --bg:light-dark(#dff1f7,#06222e);--card:light-dark(#fff,#0c3242);--ink:light-dark(#06222e,#e6f4f9);
+  --mute:light-dark(#4d6a76,#8fb3c1);--line:light-dark(#c3dde6,#1a4659);--acc:#ff2e7e;--done:light-dark(#0a8f5a,#3ddc97)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--card);font-weight:600}
+button.pri{background:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,textarea{width:100%;min-height:48px;font-size:16px;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
+a{color:inherit}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ---------- Top bar ---------- -->
+<style>
+header{background:#06222e;color:#e6f4f9}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px}
+header h1{font-size:26px}
+header button{background:#0c3242;color:#e6f4f9}
+</style>
+<header><div class="wrap"><h1>Courses</h1><button id="openSettings" type="button">Settings</button></div></header>
+
+<!-- ---------- Main area (home or course view is drawn here by the script) ---------- -->
+<style>
+main{padding-top:20px}
+.add{display:flex;gap:8px;margin-bottom:8px}
+.add input{flex:1}
+.msg{min-height:24px;font-size:14px;color:var(--mute);margin:4px 0 16px}
+.msg.err{color:var(--acc)}
+.card{display:block;background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;text-decoration:none;border:2px solid transparent}
+.card:active{border-color:var(--acc)}
+.card h2{font-size:19px;margin-bottom:4px}
+.sub{font-size:14px;color:var(--mute)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 8px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
+.bar.full i{background:var(--done)}
+.empty{text-align:center;color:var(--mute);padding:40px 12px}
+.back{background:none;padding:0;color:var(--mute);margin-bottom:8px}
+.hero{background:var(--card);border-radius:16px;padding:18px;margin-bottom:16px}
+.hero h2{font-size:24px;margin-bottom:4px}
+.big{font-size:52px;color:var(--acc)}
+.full .big{color:var(--done)}
+.next{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--acc);color:#fff;text-decoration:none;border-radius:12px;min-height:48px;padding:10px 16px;font-weight:600;margin-top:12px;text-align:center}
+ol{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:6px 12px 6px 6px;margin-bottom:6px}
+li.on{opacity:.55}
+li.on .t{text-decoration:line-through}
+.chk{width:44px;height:44px;flex:none;padding:0;border-radius:10px;border:2px solid var(--line);background:transparent;font-size:22px;color:#fff}
+li.on .chk{background:var(--done);border-color:var(--done)}
+.num{width:26px;flex:none;font-size:13px;color:var(--mute);text-align:right}
+.t{flex:1;font-size:15px;text-decoration:none;overflow-wrap:anywhere}
+.dur{flex:none;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.tools .danger{color:var(--acc)}
+</style>
+<main class="wrap" id="app"></main>
+
+<!-- ---------- Settings sheet ---------- -->
+<style>
+dialog{border:0;border-radius:20px;padding:20px;width:min(560px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#06222ecc}
+dialog h2{font-size:22px;margin-bottom:12px}
+dialog label{display:block;font-weight:600;margin:16px 0 6px}
+dialog p{font-size:14px;color:var(--mute);margin:6px 0}
+dialog textarea{min-height:110px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+</style>
+<dialog id="settings">
+  <h2>Settings</h2>
+  <label for="apiKey">YouTube API key</label>
+  <input id="apiKey" type="password" autocomplete="off" placeholder="AIza…">
+  <p>Saved only in this browser. Used to load playlist videos and durations.</p>
+  <div class="row"><button class="pri" id="saveKey" type="button">Save key</button></div>
+
+  <label for="backup">Backup / move progress</label>
+  <textarea id="backup" placeholder="Tap Export to fill this, or paste a backup here and tap Import"></textarea>
+  <div class="row">
+    <button id="exportBtn" type="button">Export</button>
+    <button id="copyBtn" type="button">Copy</button>
+    <button id="importBtn" type="button">Import</button>
+  </div>
+  <p id="setMsg"></p>
+  <div class="row"><button id="closeSettings" type="button">Close</button></div>
+</dialog>
+
+<script>
+{
+// ================= Storage =================
+// All courses live in localStorage under one key, as { playlistId: course }.
+// course = { id, title, channel, videos:[{id,title,sec}], done:{videoId:true}, added, opened }
+const KEY = 'tmc-courses', KEY_API = 'tmc-api-key';
+let courses = {};
+try { courses = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { courses = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(courses)); } catch (e) {} };
+const getKey = () => { try { return localStorage.getItem(KEY_API) || ''; } catch (e) { return ''; } };
+
+// ================= Small helpers =================
+const $ = id => document.getElementById(id);
+// Escape text from YouTube before putting it into HTML (stops broken layout / injected tags)
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// "PT1H2M30S" (YouTube's duration format) -> seconds
+const isoToSec = iso => { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || '') || []; return (+m[1]||0)*3600 + (+m[2]||0)*60 + (+m[3]||0); };
+// seconds -> "12:05" or "1:02:05" for one video
+const clock = s => { const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); };
+// seconds -> "3h 20m" for totals
+const hm = s => { const h = Math.floor(s/3600), m = Math.round(s%3600/60); return h ? `${h}h ${m}m` : `${m}m`; };
+// Pull the playlist id out of any pasted link (?list=…) or accept a bare id
+const parseId = text => {
+  const t = text.trim();
+  try { return new URL(t).searchParams.get('list'); }
+  catch (e) { return /^[A-Za-z0-9_-]{12,}$/.test(t) ? t : null; }
+};
+const watchUrl = (v, c) => `https://www.youtube.com/watch?v=${encodeURIComponent(v)}&list=${encodeURIComponent(c.id)}`;
+
+// Progress numbers for one course (percent is by watch time, like TrackMyCourse)
+const stats = c => {
+  const total = c.videos.reduce((a, v) => a + v.sec, 0);
+  const watched = c.videos.reduce((a, v) => a + (c.done[v.id] ? v.sec : 0), 0);
+  const count = c.videos.filter(v => c.done[v.id]).length;
+  const pct = total ? Math.round(watched / total * 100) : 0;
+  const next = c.videos.find(v => !c.done[v.id]);
+  return { total, watched, count, pct, next };
+};
+
+// ================= YouTube Data API =================
+const API = 'https://www.googleapis.com/youtube/v3/';
+// One API call: adds your key, throws a readable error if YouTube says no
+async function yt(path, params) {
+  const key = getKey();
+  if (!key) throw new Error('Add your YouTube API key in Settings first.');
+  const url = new URL(API + path);
+  for (const [k, v] of Object.entries({ ...params, key })) url.searchParams.set(k, v);
+  const r = await fetch(url);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error?.message || 'YouTube request failed');
+  return j;
+}
+// Full playlist: title + every video's id, title and duration.
+// playlistItems gives ids 50 at a time (pageToken loops), videos gives durations 50 at a time.
+async function fetchPlaylist(id) {
+  const info = await yt('playlists', { part: 'snippet', id });
+  if (!info.items?.length) throw new Error('Playlist not found. Is it private?');
+  const sn = info.items[0].snippet;
+  const ids = []; let token = '';
+  do {
+    const p = await yt('playlistItems', { part: 'contentDetails', playlistId: id, maxResults: 50, ...(token ? { pageToken: token } : {}) });
+    ids.push(...p.items.map(i => i.contentDetails.videoId));
+    token = p.nextPageToken || '';
+  } while (token);
+  const videos = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const v = await yt('videos', { part: 'snippet,contentDetails', id: chunk.join(',') });
+    const byId = Object.fromEntries(v.items.map(x => [x.id, x]));
+    // Deleted/private videos don't come back from the API, so they're skipped here
+    for (const vid of chunk) { const x = byId[vid]; if (x) videos.push({ id: vid, title: x.snippet.title, sec: isoToSec(x.contentDetails.duration) }); }
+  }
+  return { id, title: sn.title, channel: sn.channelTitle, videos };
+}
+
+// ================= Screens =================
+const app = $('app');
+let msg = { text: '', err: false };
+
+// Home: paste box + list of your courses (most recently opened first)
+function renderHome() {
+  const list = Object.values(courses).sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
+  app.innerHTML = `
+    <form class="add" id="addForm">
+      <input id="link" type="url" inputmode="url" placeholder="Paste a YouTube playlist link" aria-label="Playlist link" autocomplete="off">
+      <button class="pri" type="submit">Add</button>
+    </form>
+    <div class="msg ${msg.err ? 'err' : ''}" role="status">${esc(msg.text)}</div>
+    ${list.length ? list.map(c => { const s = stats(c); return `
+      <a class="card" href="#c-${esc(c.id)}">
+        <h2>${esc(c.title)}</h2>
+        <div class="sub">${esc(c.channel)}</div>
+        <div class="bar ${s.pct === 100 ? 'full' : ''}"><i style="width:${s.pct}%"></i></div>
+        <div class="sub">${s.pct}% · ${s.count}/${c.videos.length} videos · ${hm(s.watched)} of ${hm(s.total)}</div>
+      </a>`; }).join('') : `<div class="empty">No courses yet.<br>Copy a playlist link from YouTube and paste it above.</div>`}`;
+}
+
+// Course: big progress number, "Continue" button, tickable video list, tools
+function renderCourse(c) {
+  const s = stats(c);
+  app.innerHTML = `
+    <button class="back" data-act="home" type="button">‹ All courses</button>
+    <section class="hero ${s.pct === 100 ? 'full' : ''}">
+      <h2>${esc(c.title)}</h2>
+      <div class="sub">${esc(c.channel)}</div>
+      <div class="big" style="margin-top:12px">${s.pct}%</div>
+      <div class="bar ${s.pct === 100 ? 'full' : ''}"><i style="width:${s.pct}%"></i></div>
+      <div class="sub">${s.count} of ${c.videos.length} videos · ${hm(s.watched)} watched · ${hm(s.total - s.watched)} left</div>
+      ${s.next ? `<a class="next" href="${watchUrl(s.next.id, c)}" target="_blank" rel="noopener">▶ Continue: ${esc(s.next.title)}</a>` : `<div class="next" style="background:var(--done)">Course complete</div>`}
+    </section>
+    <ol>${c.videos.map((v, i) => `
+      <li class="${c.done[v.id] ? 'on' : ''}">
+        <button class="chk" data-act="toggle" data-v="${esc(v.id)}" type="button" aria-pressed="${!!c.done[v.id]}" aria-label="Mark watched">${c.done[v.id] ? '✓' : ''}</button>
+        <span class="num">${i + 1}</span>
+        <a class="t" href="${watchUrl(v.id, c)}" target="_blank" rel="noopener">${esc(v.title)}</a>
+        <span class="dur">${clock(v.sec)}</span>
+      </li>`).join('')}</ol>
+    <div class="tools">
+      <button data-act="refresh" type="button">Refresh videos</button>
+      <button data-act="reset" type="button">Reset progress</button>
+      <button data-act="delete" class="danger" type="button">Delete course</button>
+    </div>
+    <div class="msg ${msg.err ? 'err' : ''}" role="status">${esc(msg.text)}</div>`;
+}
+
+// Router: "#c-<playlistId>" shows a course, anything else shows home (so the phone's Back works)
+function render() {
+  const id = location.hash.startsWith('#c-') ? decodeURIComponent(location.hash.slice(3)) : '';
+  const c = courses[id];
+  if (c) { c.opened = Date.now(); save(); renderCourse(c); } else renderHome();
+}
+const say = (text, err = false) => { msg = { text, err }; render(); };
+
+// ================= Actions =================
+// Add a course from the pasted link
+app.addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = parseId($('link').value);
+  if (!id) return say("That link has no playlist in it. It should contain 'list='.", true);
+  if (courses[id]) { msg = { text: '', err: false }; location.hash = '#c-' + id; return; }
+  say('Loading playlist…');
+  try {
+    const pl = await fetchPlaylist(id);
+    courses[id] = { ...pl, done: {}, added: Date.now() };
+    save(); msg = { text: '', err: false };
+    location.hash = '#c-' + id;
+  } catch (err) { say(err.message, true); }
+});
+
+// Buttons inside the course screen (one listener for all of them)
+app.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const c = courses[decodeURIComponent(location.hash.slice(3))];
+  const act = b.dataset.act;
+  if (act === 'home') { msg = { text: '', err: false }; location.hash = ''; return; }
+  if (!c) return;
+  if (act === 'toggle') {               // tick / untick one video
+    const v = b.dataset.v; c.done[v] ? delete c.done[v] : (c.done[v] = true);
+    save(); msg = { text: '', err: false }; render();
+  }
+  if (act === 'reset' && confirm('Untick every video in this course?')) { c.done = {}; save(); say('Progress reset.'); }
+  if (act === 'delete' && confirm('Delete this course and its progress?')) { delete courses[c.id]; save(); msg = { text: '', err: false }; location.hash = ''; }
+  if (act === 'refresh') {              // re-download the playlist (new videos added), keep ticks
+    say('Refreshing…');
+    try { const pl = await fetchPlaylist(c.id); Object.assign(c, pl); save(); say('Up to date.'); }
+    catch (err) { say(err.message, true); }
+  }
+});
+
+// ================= Settings sheet =================
+const dlg = $('settings'), setMsg = t => $('setMsg').textContent = t;
+$('openSettings').onclick = () => { $('apiKey').value = getKey(); setMsg(''); dlg.showModal(); };
+$('closeSettings').onclick = () => dlg.close();
+$('saveKey').onclick = () => { try { localStorage.setItem(KEY_API, $('apiKey').value.trim()); setMsg('Key saved.'); } catch (e) { setMsg('Could not save in this browser.'); } };
+// Export = your courses as JSON text; Import = paste that text on another device/browser
+$('exportBtn').onclick = () => { $('backup').value = JSON.stringify(courses); setMsg('Copy this text somewhere safe.'); };
+$('copyBtn').onclick = async () => { try { await navigator.clipboard.writeText($('backup').value); setMsg('Copied.'); } catch (e) { $('backup').select(); setMsg('Select all and copy manually.'); } };
+$('importBtn').onclick = () => {
+  try { const data = JSON.parse($('backup').value); if (typeof data !== 'object' || !data) throw 0;
+        courses = { ...courses, ...data }; save(); render(); setMsg('Imported ' + Object.keys(data).length + ' course(s).'); }
+  catch (e) { setMsg("That doesn't look like a backup from this app."); }
+};
+
+addEventListener('hashchange', render);
+render();
+}
+</script>
+</body>
+</html>
